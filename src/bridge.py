@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import shutil
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -15,6 +19,91 @@ from src.session_io import (
     write_telethon_session_and_json,
 )
 from src.tdata_io import TDataAccount, read_tdata, write_tdata
+
+
+def safe_extract_zip(zip_path: str | Path, dest_dir: str | Path) -> Path:
+    """Safely extracts a .zip archive guarding against ZipSlip path traversal."""
+    zp = Path(zip_path).expanduser().resolve()
+    dest = Path(dest_dir).expanduser().resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zp, "r") as zf:
+        for member in zf.infolist():
+            if member.is_dir():
+                continue
+            target = (dest / member.filename).resolve()
+            if not str(target).startswith(str(dest)):
+                raise TDataError(f"Unsafe path in archive: {member.filename}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(member, "r") as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+    return dest
+
+
+def stage_dropped_entries(entries: List[Dict[str, str]], staging_root: str | Path) -> Dict[str, Any]:
+    """Stages drag-and-dropped files/folders/zips into a temp dir and scans all sessions/tdata."""
+    root = Path(staging_root).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    for item in entries:
+        rel = item.get("relativePath", "").lstrip("/\\")
+        b64 = item.get("dataBase64", "")
+        if not rel or not b64:
+            continue
+        target = (root / rel).resolve()
+        if not str(target).startswith(str(root)):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(base64.b64decode(b64))
+
+    for zfile in list(root.rglob("*.zip")):
+        extract_dir = zfile.parent / f"_unzip_{zfile.stem}"
+        try:
+            safe_extract_zip(zfile, extract_dir)
+        except Exception:
+            continue
+
+    return scan_batch_folder(root)
+
+
+def scan_paths_or_zips(paths: List[str], temp_root: str | Path | None = None) -> Dict[str, Any]:
+    """Collects tdata dirs and .session files from a mixed list of folders, .session, or .zip paths."""
+    tdata_dirs: List[str] = []
+    seen_td: set[str] = set()
+    sessions: List[Dict[str, str | None]] = []
+    seen_sess: set[str] = set()
+
+    extract_base = Path(temp_root) if temp_root else Path(tempfile.mkdtemp(prefix="tg_bridge_"))
+
+    def add_scan(sub: Dict[str, Any]) -> None:
+        for td in sub["tdataDirs"]:
+            if td not in seen_td:
+                seen_td.add(td)
+                tdata_dirs.append(td)
+        for s in sub["sessions"]:
+            sp = str(s["sessionPath"])
+            if sp not in seen_sess:
+                seen_sess.add(sp)
+                sessions.append(s)
+
+    for raw_p in paths:
+        p = Path(raw_p).expanduser().resolve()
+        if p.is_dir():
+            add_scan(scan_batch_folder(p))
+        elif p.is_file() and p.suffix.lower() == ".zip":
+            dest = extract_base / p.stem
+            safe_extract_zip(p, dest)
+            add_scan(scan_batch_folder(dest))
+        elif p.is_file() and p.suffix.lower() == ".session":
+            sp_str = str(p)
+            if sp_str not in seen_sess:
+                seen_sess.add(sp_str)
+                jp = p.with_suffix(".json")
+                sessions.append({
+                    "sessionPath": sp_str,
+                    "jsonPath": str(jp) if jp.is_file() else None,
+                    "name": p.stem,
+                })
+
+    return {"tdataDirs": sorted(tdata_dirs), "sessions": sessions, "stagingDir": str(extract_base)}
 
 
 def inspect_tdata_folder(folder: str | Path, passcode: str = "") -> Dict[str, Any]:

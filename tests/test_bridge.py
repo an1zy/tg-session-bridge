@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from src.bridge import (
@@ -15,7 +17,10 @@ from src.bridge import (
     inspect_session_file,
     inspect_string_session,
     inspect_tdata_folder,
+    safe_extract_zip,
     scan_batch_folder,
+    scan_paths_or_zips,
+    stage_dropped_entries,
 )
 from src.crypto_ige import (
     TDataError,
@@ -190,6 +195,37 @@ class TestTgSessionBridge(unittest.TestCase):
             self.assertEqual(bundle.accounts[0].user_id, 8889990001)
             self.assertEqual(bundle.accounts[0].dc_id, 5)
             self.assertEqual(bundle.accounts[0].auth_key, auth_key)
+
+    def test_zip_intake_and_zipslip_protection(self) -> None:
+        auth_key = os.urandom(256)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            td_dir = write_tdata(
+                root / "pack_src",
+                [TDataAccount(index=0, user_id=42424242, dc_id=2, auth_key=auth_key)],
+            )
+            archive_path = root / "acc_pack.zip"
+            td_files = [f for f in td_dir.rglob("*") if f.is_file()]
+            with zipfile.ZipFile(archive_path, "w") as zf:
+                for file in td_files:
+                    zf.write(file, arcname=Path("tdata") / file.relative_to(td_dir))
+
+            scanned = scan_paths_or_zips([str(archive_path)], temp_root=root / "stage1")
+            self.assertEqual(len(scanned["tdataDirs"]), 1)
+            info = inspect_tdata_folder(scanned["tdataDirs"][0])
+            self.assertEqual(info["accounts"][0]["userId"], 42424242)
+
+            dropped = stage_dropped_entries(
+                [{"relativePath": "acc_pack.zip", "dataBase64": base64.b64encode(archive_path.read_bytes()).decode("ascii")}],
+                root / "stage2",
+            )
+            self.assertEqual(len(dropped["tdataDirs"]), 1)
+
+            evil_zip = root / "evil.zip"
+            with zipfile.ZipFile(evil_zip, "w") as zf:
+                zf.writestr("../../outside.txt", "blocked")
+            with self.assertRaises(TDataError):
+                safe_extract_zip(evil_zip, root / "safe_dest")
 
 
 if __name__ == "__main__":

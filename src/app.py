@@ -5,7 +5,9 @@ from __future__ import annotations
 import ctypes
 import logging
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -19,6 +21,8 @@ from src.bridge import (
     inspect_string_session,
     inspect_tdata_folder,
     scan_batch_folder,
+    scan_paths_or_zips,
+    stage_dropped_entries,
 )
 from src.crypto_ige import TDataError
 from src.session_io import API_PROFILES
@@ -89,6 +93,116 @@ class BridgeApi:
             webview.FileDialog.OPEN,
             file_types=("JSON Metadata (*.json)", "All files (*.*)"),
         )
+
+    def pick_zip_or_session_files(self) -> List[str]:
+        res = self._app.open_dialog(
+            webview.FileDialog.OPEN,
+            allow_multiple=True,
+            file_types=("Archives & Sessions (*.zip;*.session)", "ZIP Archives (*.zip)", "Sessions (*.session)", "All files (*.*)"),
+        )
+        if isinstance(res, list):
+            return res
+        return [res] if res else []
+
+    def intake_paths(self, paths: List[str]) -> Dict[str, Any]:
+        try:
+            staging = self._app.new_staging_dir()
+            data = scan_paths_or_zips(paths, temp_root=staging)
+            return {"ok": True, "data": data}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def intake_dropped(self, entries: List[Dict[str, str]]) -> Dict[str, Any]:
+        try:
+            staging = self._app.new_staging_dir()
+            data = stage_dropped_entries(entries, staging)
+            return {"ok": True, "data": data}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def _convert_mass_tdata_item(
+        self,
+        td_path: str,
+        idx: int,
+        output_dir: str,
+        passcode: str,
+        profile_key: str,
+        custom_app_id: int,
+        custom_app_hash: str,
+    ) -> tuple[List[Dict[str, Any]], Dict[str, str] | None]:
+        try:
+            p = Path(td_path)
+            sub_name = p.parent.name if p.name.lower() == "tdata" else p.name
+            if sub_name.startswith("_unzip_"):
+                sub_name = sub_name[7:]
+            out_sub = Path(output_dir) / (sub_name or f"account_{idx}")
+            res = convert_tdata_to_session(
+                td_path,
+                out_sub,
+                passcode=passcode,
+                profile_key=profile_key,
+                custom_app_id=custom_app_id or None,
+                custom_app_hash=custom_app_hash or None,
+            )
+            return res, None
+        except Exception as exc:
+            return [], {"source": td_path, "error": str(exc)}
+
+    def _convert_mass_session_item(
+        self,
+        item: Dict[str, Any],
+        output_dir: str,
+        passcode: str,
+    ) -> tuple[List[Dict[str, Any]], Dict[str, str] | None]:
+        try:
+            res = convert_sessions_to_tdata(
+                [item], output_dir, passcode=passcode, pack_multi_account=False
+            )
+            return res, None
+        except Exception as exc:
+            return [], {"source": str(item.get("sessionPath")), "error": str(exc)}
+
+    def convert_mass(
+        self,
+        mode: str,
+        tdata_dirs: List[str],
+        session_items: List[Dict[str, Any]],
+        output_dir: str,
+        passcode: str = "",
+        profile_key: str = "tdesktop",
+        custom_app_id: int = 0,
+        custom_app_hash: str = "",
+        pack_multi: bool = False,
+    ) -> Dict[str, Any]:
+        if mode not in ("tdata_to_session", "session_to_tdata"):
+            return {"ok": False, "error": f"Unknown mode: {mode}"}
+        try:
+            converted: List[Dict[str, Any]] = []
+            errors: List[Dict[str, str]] = []
+            if mode == "tdata_to_session":
+                for idx, td_path in enumerate(tdata_dirs):
+                    items, err = self._convert_mass_tdata_item(
+                        td_path, idx, output_dir, passcode, profile_key, custom_app_id, custom_app_hash
+                    )
+                    converted.extend(items)
+                    if err:
+                        errors.append(err)
+                return {"ok": True, "converted": converted, "errors": errors}
+
+            if pack_multi:
+                res = convert_sessions_to_tdata(
+                    session_items, output_dir, passcode=passcode, pack_multi_account=True
+                )
+                return {"ok": True, "converted": res, "errors": []}
+
+            for item in session_items:
+                items, err = self._convert_mass_session_item(item, output_dir, passcode)
+                converted.extend(items)
+                if err:
+                    errors.append(err)
+            return {"ok": True, "converted": converted, "errors": errors}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def open_in_explorer(self, target_path: str) -> Dict[str, Any]:
         p = Path(target_path)
@@ -254,6 +368,17 @@ class BridgeApp:
         self.root = _resolve_root()
         self.window: webview.Window | None = None
         self.api = BridgeApi(self)
+        self._staging_dirs: List[Path] = []
+
+    def new_staging_dir(self) -> Path:
+        d = Path(tempfile.mkdtemp(prefix="tg_bridge_stage_"))
+        self._staging_dirs.append(d)
+        return d
+
+    def cleanup_staging(self) -> None:
+        for d in self._staging_dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self._staging_dirs.clear()
 
     def open_dialog(
         self,
@@ -295,4 +420,7 @@ class BridgeApp:
                 _apply_dark_titlebar(self.window)
 
         self.window.events.loaded += on_loaded
-        webview.start(gui="edgechromium", debug=False)
+        try:
+            webview.start(gui="edgechromium", debug=False)
+        finally:
+            self.cleanup_staging()
