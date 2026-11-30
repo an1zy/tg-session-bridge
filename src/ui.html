@@ -200,15 +200,11 @@
 
   .nav-indicator {
     position: absolute;
-    top: 3px;
-    left: 0;
-    height: calc(100% - 6px);
-    width: 1px;
-    border-radius: 7px;
+    inset: 3px;
+    border-radius: 8px;
     background: rgba(255, 255, 255, 0.13);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transform-origin: left center;
-    transition: transform 280ms var(--ease);
+    clip-path: inset(0px 50% 0px 0px round 8px);
+    transition: clip-path 280ms var(--ease);
     pointer-events: none;
   }
 
@@ -388,14 +384,11 @@
 
   .seg-thumb {
     position: absolute;
-    top: 3px;
-    left: 0;
-    height: calc(100% - 6px);
-    width: 1px;
-    border-radius: 7px;
+    inset: 3px;
+    border-radius: 8px;
     background: rgba(255, 255, 255, 0.12);
-    transform-origin: left center;
-    transition: transform 260ms var(--ease);
+    clip-path: inset(0px 50% 0px 0px round 8px);
+    transition: clip-path 260ms var(--ease);
     pointer-events: none;
   }
 
@@ -961,12 +954,13 @@
     });
   });
 
-  /* Smooth sliding tab/segment indicators via transform only */
+  /* Smooth sliding tab/segment indicators without distorting border-radius */
   function moveIndicator(container, indicator, activeBtn) {
     if (!container || !indicator || !activeBtn) return;
-    const x = activeBtn.offsetLeft;
-    const scale = activeBtn.offsetWidth;
-    indicator.style.transform = `translate3d(${x}px, 0, 0) scaleX(${scale})`;
+    const innerWidth = Math.max(1, container.clientWidth - 6);
+    const left = Math.max(0, activeBtn.offsetLeft - 3);
+    const right = Math.max(0, innerWidth - (left + activeBtn.offsetWidth));
+    indicator.style.clipPath = `inset(0px ${right}px 0px ${left}px round 8px)`;
   }
 
   function syncNavIndicators() {
