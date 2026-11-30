@@ -793,7 +793,7 @@
           </div>
         </div>
 
-        <div class="field-row" id="toSessionOpts">
+        <div class="field-row" id="toSessionOpts" style="grid-template-columns: 1fr;">
           <div class="field">
             <label for="profileSelect">Профиль приложения в .json</label>
             <select id="profileSelect">
@@ -1011,7 +1011,11 @@
   });
 
   $("profileSelect").addEventListener("change", () => {
-    $("customApiWrap").classList.toggle("hidden", $("profileSelect").value !== "custom");
+    const isCustom = $("profileSelect").value === "custom";
+    $("customApiWrap").classList.toggle("hidden", !isCustom);
+    $("toSessionOpts").style.gridTemplateColumns = isCustom
+      ? "repeat(2, minmax(0, 1fr))"
+      : "1fr";
   });
 
   function showInspector(data, label) {
