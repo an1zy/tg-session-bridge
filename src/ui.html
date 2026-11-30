@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>tg.bridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+<style>
+  :root {
+    --bg: #070708;
+    --card: linear-gradient(165deg, rgba(255, 255, 255, 0.062) 0%, rgba(255, 255, 255, 0.015) 100%);
+    --surface: rgba(255, 255, 255, 0.036);
+    --surface-hover: rgba(255, 255, 255, 0.072);
+    --input-bg: rgba(0, 0, 0, 0.34);
+    --border: rgba(255, 255, 255, 0.088);
+    --border-bright: rgba(255, 255, 255, 0.22);
+    --text: #fafafa;
+    --text-2: #d4d4d8;
+    --muted: #84848c;
+    --dim: #46464d;
+    --accent: #6ee7b7;
+    --accent-dim: rgba(110, 231, 183, 0.14);
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+    --display: "Space Grotesk", "Inter", "Segoe UI Variable", system-ui, sans-serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    overflow-x: clip;
+    overflow-y: hidden;
+    font-variant-numeric: tabular-nums;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 68% 48% at 12% 4%, rgba(255, 255, 255, 0.075), transparent 64%),
+      radial-gradient(ellipse 52% 46% at 90% 94%, rgba(255, 255, 255, 0.04), transparent 64%),
+      radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  input, textarea, code, pre {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(26px) saturate(140%);
+    -webkit-backdrop-filter: blur(26px) saturate(140%);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.13),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.02),
+      0 18px 42px -18px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .offline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(110, 231, 183, 0.28);
+  }
+
+  .nav-tabs {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--border);
+    gap: 3px;
+  }
+
+  .nav-tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .nav-tab:hover {
+      color: var(--text-2);
+      background: var(--surface);
+    }
+  }
+
+  .nav-tab.active {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text);
+  }
+
+  /* Main Workspace */
+  .grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(350px, 0.85fr);
+    gap: 12px;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pane-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .pane-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pane-body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .pane-body::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+  }
+
+  /* Form controls */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .field label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  select,
+  textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    transition: border-color 140ms var(--ease);
+  }
+
+  select {
+    font-family: var(--display);
+    cursor: pointer;
+  }
+
+  textarea {
+    min-height: 84px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--border-bright);
+    outline: none;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 120ms var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-bright);
+      color: var(--text);
+    }
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+      color: var(--bg);
+    }
+  }
+
+  .btn-accent {
+    background: var(--accent-dim);
+    border-color: rgba(110, 231, 183, 0.35);
+    color: var(--accent);
+  }
+
+  .check-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .check-line input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Account / File list rows */
+  .list-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--border);
+  }
+
+  .item-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .item-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+  }
+
+  .tag-ok {
+    color: var(--accent);
+    border-color: rgba(110, 231, 183, 0.3);
+    background: var(--accent-dim);
+  }
+
+  .tag-warn {
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.3);
+    background: rgba(251, 191, 36, 0.1);
+  }
+
+  /* Right Inspector */
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kv {
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .kv span:first-child {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .kv span:last-child {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .empty-state {
+    padding: 26px 14px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .string-box {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--text-2);
+    word-break: break-all;
+    max-height: 76px;
+    overflow-y: auto;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 100;
+    padding: 9px 14px;
+    border-radius: 9px;
+    background: rgba(18, 18, 22, 0.95);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .toast.err {
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fecdd3;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="glass topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </div>
+      <span class="brand-title">tg.bridge</span>
+      <span class="offline-pill">100% Offline</span>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-mode="tdata2sess" role="tab">TData → Session+JSON</button>
+      <button class="nav-tab" data-mode="sess2tdata" role="tab">Session+JSON → TData</button>
+      <button class="nav-tab" data-mode="stringsess" role="tab">StringSession</button>
+      <button class="nav-tab" data-mode="batch" role="tab">Batch Папка</button>
+    </nav>
+  </header>
+
+  <main class="grid">
+    <!-- Left Workspace -->
+    <section class="glass pane" aria-label="Конвертер">
+      <div class="pane-head">
+        <span class="pane-title" id="modeTitle">Конвертация TData → Telethon (.session + .json)</span>
+        <span class="tag" id="modeBadge">AES-256-IGE</span>
+      </div>
+
+      <!-- View 1: TData -> Session+JSON -->
+      <div class="pane-body" id="view-tdata2sess">
+        <div class="field">
+          <label for="tdSourceInput">Папка tdata (или родительская папка с tdata внутри)</label>
+          <div class="input-group">
+            <input type="text" id="tdSourceInput" placeholder="C:\Users\...\Telegram Desktop\tdata" />
+            <button class="btn" id="tdBrowseBtn">Выбрать</button>
+            <button class="btn btn-accent" id="tdScanBtn">Открыть</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="tdPasscodeInput">Локальный пароль (если включён)</label>
+            <input type="password" id="tdPasscodeInput" placeholder="Пусто, если без пароля" />
+          </div>
+          <div class="field">
+            <label for="tdProfileSelect">Профиль для .json</label>
+            <select id="tdProfileSelect">
+              <option value="tdesktop">Telegram Desktop (2040)</option>
+              <option value="android">Telegram Android (6)</option>
+              <option value="macos">Telegram macOS (2834)</option>
+              <option value="custom">Свой app_id / app_hash</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row hidden" id="tdCustomApiRow">
+          <div class="field">
+            <label for="tdCustomAppId">Custom app_id</label>
+            <input type="number" id="tdCustomAppId" placeholder="2040" />
+          </div>
+          <div class="field">
+            <label for="tdCustomAppHash">Custom app_hash</label>
+            <input type="text" id="tdCustomAppHash" placeholder="b18441a1ff607e10a989891a5462e627" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="tdOutInput">Куда сохранить .session + .json</label>
+          <div class="input-group">
+            <input type="text" id="tdOutInput" placeholder="Выберите папку для сохранения" />
+            <button class="btn" id="tdOutBrowseBtn">Выбрать</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label>Слоты аккаунтов в выбранной tdata</label>
+          <div class="list-stack" id="tdSlotsList">
+            <div class="empty-state">Укажите папку tdata и нажмите «Открыть», чтобы расшифровать слоты и посмотреть данные.</div>
+          </div>
+        </div>
+
+        <div class="input-group" style="justify-content: flex-end; margin-top: auto;">
+          <button class="btn btn-primary" id="tdConvertAllBtn" disabled>Конвертировать в .session + .json</button>
+        </div>
+      </div>
+
+      <!-- View 2: Session+JSON -> TData -->
+      <div class="pane-body hidden" id="view-sess2tdata">
+        <div class="input-group" style="justify-content: space-between;">
+          <div class="input-group">
+            <button class="btn btn-accent" id="sessAddFilesBtn">+ Выбрать .session</button>
+            <button class="btn" id="sessClearBtn">Очистить</button>
+          </div>
+          <span class="tag" id="sessCountTag">0 файлов</span>
+        </div>
+
+        <div class="list-stack" id="sessQueueList">
+          <div class="empty-state">Добавьте один или несколько .session (Telethon / Pyrogram). Если рядом лежит одноимённый .json — он подтянется автоматически.</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="stOutInput">Куда сохранить готовую tdata</label>
+            <div class="input-group">
+              <input type="text" id="stOutInput" placeholder="Выберите выходную папку" />
+              <button class="btn" id="stOutBrowseBtn">Выбрать</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="stPasscodeInput">Задать локальный пароль tdata (опц.)</label>
+            <input type="password" id="stPasscodeInput" placeholder="Без пароля" />
+          </div>
+        </div>
+
+        <label class="check-line">
+          <input type="checkbox" id="stPackMultiCheck" />
+          <span>Упаковать в одну мульти-аккаунт tdata (до 3 слотов)</span>
+        </label>
+
+        <div class="input-group" style="justify-content: flex-end; margin-top: auto;">
+          <button class="btn btn-primary" id="stConvertBtn" disabled>Собрать tdata</button>
+        </div>
+      </div>
+
+      <!-- View 3: StringSession -->
+      <div class="pane-body hidden" id="view-stringsess">
+        <div class="field">
+          <label for="strInput">Telethon StringSession (v1, начинается с «1»)</label>
+          <textarea id="strInput" placeholder="1BVtsOHoBu..."></textarea>
+        </div>
+
+        <div class="input-group">
+          <button class="btn btn-accent" id="strDecodeBtn">Проверить / Декодировать</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="strTargetFormat">Целевой формат</label>
+            <select id="strTargetFormat">
+              <option value="tdata">Telegram Desktop (tdata)</option>
+              <option value="session_json">Telethon (.session + .json)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="strUserIdInput">User ID (желательно для tdata)</label>
+            <input type="number" id="strUserIdInput" placeholder="0" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="strStemInput">Имя папки / файла</label>
+            <input type="text" id="strStemInput" value="string_account" />
+          </div>
+          <div class="field">
+            <label for="strPasscodeInput">Локальный пароль (только для tdata)</label>
+            <input type="password" id="strPasscodeInput" placeholder="Без пароля" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="strOutInput">Выходная папка</label>
+          <div class="input-group">
+            <input type="text" id="strOutInput" placeholder="Выберите папку" />
+            <button class="btn" id="strOutBrowseBtn">Выбрать</button>
+          </div>
+        </div>
+
+        <div class="input-group" style="justify-content: flex-end; margin-top: auto;">
+          <button class="btn btn-primary" id="strConvertBtn">Конвертировать StringSession</button>
+        </div>
+      </div>
+
+      <!-- View 4: Batch Folder -->
+      <div class="pane-body hidden" id="view-batch">
+        <div class="field">
+          <label for="batchRootInput">Корневая папка с аккаунтами (ищет вложенные tdata и .session)</label>
+          <div class="input-group">
+            <input type="text" id="batchRootInput" placeholder="C:\Accounts" />
+            <button class="btn" id="batchRootBrowseBtn">Выбрать</button>
+            <button class="btn btn-accent" id="batchScanBtn">Сканировать</button>
+          </div>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv">
+            <span>Найдено tdata</span>
+            <span id="batchTdataCount">0</span>
+          </div>
+          <div class="kv">
+            <span>Найдено .session</span>
+            <span id="batchSessCount">0</span>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="batchModeSelect">Направление</label>
+            <select id="batchModeSelect">
+              <option value="tdata_to_session">Все tdata → Session + JSON</option>
+              <option value="session_to_tdata">Все .session → tdata</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="batchPasscodeInput">Общий passcode (опц.)</label>
+            <input type="password" id="batchPasscodeInput" placeholder="Без пароля" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="batchOutInput">Выходная папка</label>
+          <div class="input-group">
+            <input type="text" id="batchOutInput" placeholder="Выберите выходную папку" />
+            <button class="btn" id="batchOutBrowseBtn">Выбрать</button>
+          </div>
+        </div>
+
+        <div class="input-group" style="justify-content: flex-end; margin-top: auto;">
+          <button class="btn btn-primary" id="batchRunBtn">Запустить пакетную конвертацию</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector & Results -->
+    <aside class="glass pane" aria-label="Инспектор и результаты">
+      <div class="pane-head">
+        <span class="pane-title">Инспектор сессии</span>
+        <span class="tag" id="inspectorKindTag">Ожидание</span>
+      </div>
+
+      <div class="pane-body">
+        <div id="inspectorEmpty" class="empty-state">
+          Откройте любую tdata, .session или StringSession, чтобы увидеть User ID, DC, IP сервера, отпечаток ключа (Key ID) и метаданные JSON локально без выхода в сеть.
+        </div>
+
+        <div id="inspectorContent" class="hidden" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="kv-grid">
+            <div class="kv"><span>User ID</span><span id="insUserId">—</span></div>
+            <div class="kv"><span>Datacenter</span><span id="insDc">—</span></div>
+            <div class="kv"><span>Server</span><span id="insServer">—</span></div>
+            <div class="kv"><span>AuthKey Fingerprint</span><span id="insKeyId">—</span></div>
+            <div class="kv"><span>Username / Phone</span><span id="insIdentity">—</span></div>
+            <div class="kv"><span>App Profile / 2FA</span><span id="insProfile">—</span></div>
+          </div>
+
+          <div class="field">
+            <div class="input-group" style="justify-content: space-between;">
+              <label>Telethon StringSession (v1)</label>
+              <button class="btn" id="copyStringBtn" style="padding: 4px 9px; font-size: 11px;">Копировать</button>
+            </div>
+            <div class="string-box" id="insStringSession"></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <div class="input-group" style="justify-content: space-between;">
+            <label>Готовые файлы</label>
+            <button class="btn" id="clearResultsBtn" style="padding: 4px 8px; font-size: 11px;">Очистить</button>
+          </div>
+          <div class="list-stack" id="resultsList">
+            <div class="empty-state">Здесь появятся сконвертированные папки tdata и пары .session + .json.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MODE_META = {
+    tdata2sess: ["Конвертация TData → Telethon (.session + .json)", "AES-256-IGE"],
+    sess2tdata: ["Сборка Session + JSON → Telegram Desktop (tdata)", "SQLite / TDF$"],
+    stringsess: ["Декодер и конвертер StringSession v1", "Base64 MTProto"],
+    batch: ["Пакетная рекурсивная конвертация папки", "Batch Engine"]
+  };
+
+  let currentMode = "tdata2sess";
+  let loadedTdata = null;
+  let sessQueue = [];
+  let resultsLog = [];
+  let currentStringSession = "";
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg, isErr = false) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { t.className = "toast"; }, 2600);
+  }
+
+  async function api(method, ...args) {
+    if (!window.pywebview || !window.pywebview.api || !window.pywebview.api[method]) {
+      showToast("Запустите приложение через python main.py", true);
+      return null;
+    }
+    return await window.pywebview.api[method](...args);
+  }
+
+  function showInspector(data) {
+    $("inspectorEmpty").classList.add("hidden");
+    $("inspectorContent").classList.remove("hidden");
+    $("inspectorKindTag").textContent = data.kind === "tdata" ? "TData Slot" : data.kind === "string_session" ? "StringSession" : "SQLite Session";
+    $("insUserId").textContent = data.userId ? String(data.userId) : "Не указан (0)";
+    $("insDc").textContent = data.dcRegion || `DC${data.dcId}`;
+    $("insServer").textContent = `${data.serverAddress}:${data.port}`;
+    $("insKeyId").textContent = data.keyId || "—";
+
+    const idParts = [];
+    if (data.username) idParts.push("@" + data.username);
+    if (data.phone) idParts.push(data.phone);
+    $("insIdentity").textContent = idParts.length ? idParts.join(" · ") : "Нет в локальных метаданных";
+
+    const profParts = [];
+    if (data.appId) profParts.push(`app_id ${data.appId}`);
+    if (data.twoFA) profParts.push(`2FA: ${data.twoFA}`);
+    $("insProfile").textContent = profParts.length ? profParts.join(" · ") : "2040 (по умолчанию)";
+
+    currentStringSession = data.stringSession || "";
+    $("insStringSession").textContent = currentStringSession;
+  }
+
+  function addResultCard(title, subtitle, openPath, badgeText = "Готово") {
+    resultsLog.unshift({ title, subtitle, openPath, badgeText });
+    renderResults();
+  }
+
+  function renderResults() {
+    const list = $("resultsList");
+    if (!resultsLog.length) {
+      list.innerHTML = '<div class="empty-state">Здесь появятся сконвертированные папки tdata и пары .session + .json.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    resultsLog.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "item-row";
+
+      const main = document.createElement("div");
+      main.className = "item-main";
+      const t = document.createElement("div");
+      t.className = "item-title";
+      t.textContent = item.title;
+      const s = document.createElement("div");
+      s.className = "item-sub";
+      s.textContent = item.subtitle;
+      main.append(t, s);
+
+      const act = document.createElement("div");
+      act.className = "item-actions";
+      const tag = document.createElement("span");
+      tag.className = "tag tag-ok";
+      tag.textContent = item.badgeText;
+      const openBtn = document.createElement("button");
+      openBtn.className = "btn";
+      openBtn.style.padding = "5px 9px";
+      openBtn.textContent = "Папка";
+      openBtn.addEventListener("click", () => api("open_in_explorer", item.openPath));
+
+      act.append(tag, openBtn);
+      row.append(main, act);
+      list.appendChild(row);
+    });
+  }
+
+  /* Navigation */
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentMode = btn.dataset.mode;
+      document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b === btn));
+      ["tdata2sess", "sess2tdata", "stringsess", "batch"].forEach((m) => {
+        $("view-" + m).classList.toggle("hidden", m !== currentMode);
+      });
+      $("modeTitle").textContent = MODE_META[currentMode][0];
+      $("modeBadge").textContent = MODE_META[currentMode][1];
+    });
+  });
+
+  /* Tab 1: TData -> Session */
+  $("tdProfileSelect").addEventListener("change", () => {
+    $("tdCustomApiRow").classList.toggle("hidden", $("tdProfileSelect").value !== "custom");
+  });
+
+  $("tdBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) {
+      $("tdSourceInput").value = p;
+      if (!$("tdOutInput").value) $("tdOutInput").value = p + "_sessions";
+      await scanTdataFolder();
+    }
+  });
+
+  $("tdOutBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) $("tdOutInput").value = p;
+  });
+
+  async function scanTdataFolder() {
+    const folder = $("tdSourceInput").value.trim();
+    if (!folder) return showToast("Укажите папку tdata", true);
+    const res = await api("inspect_tdata", folder, $("tdPasscodeInput").value);
+    if (!res || !res.ok) {
+      loadedTdata = null;
+      $("tdConvertAllBtn").disabled = true;
+      $("tdSlotsList").innerHTML = `<div class="empty-state">${res ? res.error : "Ошибка чтения"}</div>`;
+      return showToast(res ? res.error : "Не удалось прочитать tdata", true);
+    }
+
+    loadedTdata = res.data;
+    $("tdConvertAllBtn").disabled = false;
+    const list = $("tdSlotsList");
+    list.innerHTML = "";
+    loadedTdata.accounts.forEach((acc, i) => {
+      if (i === 0) showInspector({ ...acc, kind: "tdata" });
+      const row = document.createElement("div");
+      row.className = "item-row";
+
+      const main = document.createElement("div");
+      main.className = "item-main";
+      const title = document.createElement("div");
+      title.className = "item-title";
+      title.textContent = `Slot #${acc.slotIndex} · ID ${acc.userId}`;
+      const sub = document.createElement("div");
+      sub.className = "item-sub";
+      sub.textContent = `${acc.dcRegion} · KeyID ${acc.keyId}`;
+      main.append(title, sub);
+
+      const act = document.createElement("div");
+      act.className = "item-actions";
+      if (acc.isActive) {
+        const badge = document.createElement("span");
+        badge.className = "tag tag-ok";
+        badge.textContent = "Active";
+        act.appendChild(badge);
+      }
+      const inspectBtn = document.createElement("button");
+      inspectBtn.className = "btn";
+      inspectBtn.style.padding = "5px 9px";
+      inspectBtn.textContent = "Инфо";
+      inspectBtn.addEventListener("click", () => showInspector({ ...acc, kind: "tdata" }));
+      act.appendChild(inspectBtn);
+
+      row.append(main, act);
+      list.appendChild(row);
+    });
+    showToast(`Найдено аккаунтов: ${loadedTdata.accountCount}`);
+  }
+
+  $("tdScanBtn").addEventListener("click", scanTdataFolder);
+
+  $("tdConvertAllBtn").addEventListener("click", async () => {
+    if (!loadedTdata) return;
+    const outDir = $("tdOutInput").value.trim();
+    if (!outDir) return showToast("Выберите папку для сохранения", true);
+    const prof = $("tdProfileSelect").value;
+    const customId = prof === "custom" ? parseInt($("tdCustomAppId").value || "0", 10) : 0;
+    const customHash = prof === "custom" ? $("tdCustomAppHash").value.trim() : "";
+
+    const res = await api(
+      "convert_to_session",
+      loadedTdata.path,
+      outDir,
+      $("tdPasscodeInput").value,
+      prof === "custom" ? "tdesktop" : prof,
+      customId,
+      customHash,
+      null
+    );
+    if (!res || !res.ok) return showToast(res ? res.error : "Ошибка конвертации", true);
+
+    res.items.forEach((it) => {
+      addResultCard(
+        `${it.userId || "slot_" + it.slotIndex}.session + .json`,
+        it.sessionFile,
+        it.sessionFile,
+        `DC${it.dcId}`
+      );
+    });
+    showToast(`Сконвертировано: ${res.items.length}`);
+  });
+
+  /* Tab 2: Session -> TData */
+  function renderSessQueue() {
+    $("sessCountTag").textContent = `${sessQueue.length} файлов`;
+    $("stConvertBtn").disabled = sessQueue.length === 0;
+    const list = $("sessQueueList");
+    if (!sessQueue.length) {
+      list.innerHTML = '<div class="empty-state">Добавьте один или несколько .session (Telethon / Pyrogram). Если рядом лежит одноимённый .json — он подтянется автоматически.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    sessQueue.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "item-row";
+
+      const main = document.createElement("div");
+      main.className = "item-main";
+      const title = document.createElement("div");
+      title.className = "item-title";
+      title.textContent = item.info.path.split(/[\\/]/).pop();
+      const sub = document.createElement("div");
+      sub.className = "item-sub";
+      sub.textContent = `${item.info.dcRegion} · ID ${item.userIdOverride || item.info.userId || 0} · ${item.jsonPath ? "+ JSON" : "без JSON"}`;
+      main.append(title, sub);
+
+      const act = document.createElement("div");
+      act.className = "item-actions";
+
+      if (!item.info.userId) {
+        const uidInp = document.createElement("input");
+        uidInp.type = "number";
+        uidInp.placeholder = "User ID";
+        uidInp.style.width = "105px";
+        uidInp.style.padding = "4px 6px";
+        uidInp.value = item.userIdOverride || "";
+        uidInp.addEventListener("input", () => {
+          item.userIdOverride = parseInt(uidInp.value || "0", 10) || 0;
+        });
+        act.appendChild(uidInp);
+      }
+
+      const jsonBtn = document.createElement("button");
+      jsonBtn.className = "btn";
+      jsonBtn.style.padding = "5px 8px";
+      jsonBtn.textContent = item.jsonPath ? "JSON OK" : "+ JSON";
+      jsonBtn.addEventListener("click", async () => {
+        const jp = await api("pick_json_file");
+        if (jp) {
+          const check = await api("inspect_session", item.sessionPath, jp);
+          if (check && check.ok) {
+            item.jsonPath = jp;
+            item.info = check.data;
+            renderSessQueue();
+            showInspector(check.data);
+          } else {
+            showToast(check ? check.error : "Невалидный JSON", true);
+          }
+        }
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn";
+      delBtn.style.padding = "5px 8px";
+      delBtn.textContent = "×";
+      delBtn.addEventListener("click", () => {
+        sessQueue.splice(idx, 1);
+        renderSessQueue();
+      });
+
+      act.append(jsonBtn, delBtn);
+      row.append(main, act);
+      row.addEventListener("click", (e) => {
+        if (e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") {
+          showInspector(item.info);
+        }
+      });
+      list.appendChild(row);
+    });
+  }
+
+  $("sessAddFilesBtn").addEventListener("click", async () => {
+    const files = await api("pick_session_files");
+    if (!files || !files.length) return;
+    for (const sp of files) {
+      if (sessQueue.some((x) => x.sessionPath === sp)) continue;
+      const res = await api("inspect_session", sp, "");
+      if (res && res.ok) {
+        sessQueue.push({
+          sessionPath: sp,
+          jsonPath: res.data.jsonPath || "",
+          userIdOverride: res.data.userId || 0,
+          info: res.data
+        });
+        showInspector(res.data);
+        if (!$("stOutInput").value) {
+          const folder = sp.replace(/[\\/][^\\/]+$/, "");
+          $("stOutInput").value = folder + "\\tdata_out";
+        }
+      } else {
+        showToast(res ? res.error : `Ошибка чтения ${sp}`, true);
+      }
+    }
+    renderSessQueue();
+  });
+
+  $("sessClearBtn").addEventListener("click", () => {
+    sessQueue = [];
+    renderSessQueue();
+  });
+
+  $("stOutBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) $("stOutInput").value = p;
+  });
+
+  $("stConvertBtn").addEventListener("click", async () => {
+    const outDir = $("stOutInput").value.trim();
+    if (!outDir) return showToast("Выберите выходную папку", true);
+    const payload = sessQueue.map((x) => ({
+      sessionPath: x.sessionPath,
+      jsonPath: x.jsonPath || null,
+      userIdOverride: x.userIdOverride || 0
+    }));
+    const res = await api(
+      "convert_to_tdata",
+      payload,
+      outDir,
+      $("stPasscodeInput").value,
+      $("stPackMultiCheck").checked
+    );
+    if (!res || !res.ok) return showToast(res ? res.error : "Ошибка сборки tdata", true);
+
+    res.items.forEach((it) => {
+      addResultCard(
+        it.accountCount ? `Multi-Account tdata (${it.accountCount} slots)` : `${it.stem} · tdata`,
+        it.tdataPath,
+        it.tdataPath,
+        "TData"
+      );
+    });
+    showToast("Готово: tdata собрана");
+  });
+
+  /* Tab 3: StringSession */
+  $("strDecodeBtn").addEventListener("click", async () => {
+    const raw = $("strInput").value.trim();
+    if (!raw) return showToast("Вставьте StringSession", true);
+    const res = await api("inspect_string", raw);
+    if (!res || !res.ok) return showToast(res ? res.error : "Невалидная строка", true);
+    showInspector(res.data);
+    showToast(`Декодировано (${res.data.dcRegion})`);
+  });
+
+  $("strOutBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) $("strOutInput").value = p;
+  });
+
+  $("strConvertBtn").addEventListener("click", async () => {
+    const raw = $("strInput").value.trim();
+    const outDir = $("strOutInput").value.trim();
+    if (!raw || !outDir) return showToast("Укажите StringSession и папку вывода", true);
+    const uid = parseInt($("strUserIdInput").value || "0", 10) || 0;
+    const stem = $("strStemInput").value.trim() || "string_account";
+    const fmt = $("strTargetFormat").value;
+
+    const res = await api(
+      "convert_string",
+      raw,
+      fmt,
+      outDir,
+      uid,
+      $("strPasscodeInput").value,
+      stem
+    );
+    if (!res || !res.ok) return showToast(res ? res.error : "Ошибка конвертации", true);
+    const r = res.result;
+    if (r.format === "tdata") {
+      addResultCard(`${stem} · tdata`, r.tdataPath, r.tdataPath, `DC${r.dcId}`);
+    } else {
+      addResultCard(`${stem}.session + .json`, r.sessionFile, r.sessionFile, `DC${r.dcId}`);
+    }
+    showToast("StringSession сконвертирована");
+  });
+
+  /* Tab 4: Batch */
+  $("batchRootBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) {
+      $("batchRootInput").value = p;
+      if (!$("batchOutInput").value) $("batchOutInput").value = p + "_converted";
+      await runBatchScan();
+    }
+  });
+
+  $("batchOutBrowseBtn").addEventListener("click", async () => {
+    const p = await api("pick_folder");
+    if (p) $("batchOutInput").value = p;
+  });
+
+  async function runBatchScan() {
+    const root = $("batchRootInput").value.trim();
+    if (!root) return showToast("Укажите корневую папку", true);
+    const res = await api("scan_batch", root);
+    if (!res || !res.ok) return showToast(res ? res.error : "Ошибка сканирования", true);
+    $("batchTdataCount").textContent = String(res.data.tdataDirs.length);
+    $("batchSessCount").textContent = String(res.data.sessions.length);
+    showToast(`Найдено: ${res.data.tdataDirs.length} tdata, ${res.data.sessions.length} .session`);
+  }
+
+  $("batchScanBtn").addEventListener("click", runBatchScan);
+
+  $("batchRunBtn").addEventListener("click", async () => {
+    const root = $("batchRootInput").value.trim();
+    const outDir = $("batchOutInput").value.trim();
+    if (!root || !outDir) return showToast("Укажите входную и выходную папки", true);
+
+    const mode = $("batchModeSelect").value;
+    const res = await api("run_batch", mode, root, outDir, $("batchPasscodeInput").value, "tdesktop");
+    if (!res || !res.ok) return showToast(res ? res.error : "Ошибка пакетной обработки", true);
+
+    res.converted.forEach((it) => {
+      if (it.tdataPath) {
+        addResultCard(`${it.stem || it.userId} · tdata`, it.tdataPath, it.tdataPath, "TData");
+      } else {
+        addResultCard(`${it.userId || "slot"}.session`, it.sessionFile, it.sessionFile, `DC${it.dcId}`);
+      }
+    });
+    const errCount = res.errors.length;
+    showToast(`Готово: ${res.converted.length}${errCount ? `, ошибок: ${errCount}` : ""}`, errCount > 0);
+  });
+
+  /* Copy StringSession & Clear Results */
+  $("copyStringBtn").addEventListener("click", async () => {
+    if (!currentStringSession) return;
+    try {
+      await navigator.clipboard.writeText(currentStringSession);
+      showToast("StringSession скопирована");
+    } catch {
+      showToast("Выделите строку вручную", true);
+    }
+  });
+
+  $("clearResultsBtn").addEventListener("click", () => {
+    resultsLog = [];
+    renderResults();
+  });
+})();
+</script>
+</body>
+</html>
